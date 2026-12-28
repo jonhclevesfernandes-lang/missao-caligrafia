@@ -1,18 +1,72 @@
 package br.missao.caligrafia;
 import android.app.*;import android.os.*;import android.graphics.*;import android.view.*;import android.widget.*;import android.speech.tts.TextToSpeech;import java.util.Locale;
 public class MainActivity extends Activity {
- int level,xp,stage,blocks,attempts,totalQuality,qualityCount; int unlocked; String[] specialWords={"diamante","castelo","dragão","floresta","tesouro","aventura"}; long started; TextView title,score,feedback; Board board; TextToSpeech voice; boolean ready; LinearLayout root; String[] tasks={"∿","○","∞","a","b","c","d","e","f","g","h","i","j","k","l","m","n","o","p","q","r","s","t","u","v","w","x","y","z","A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z","diamante","castelo","dragão","Eu construo meu mundo.","floresta","tesouro","aventura"};
- int green=0xff376c39, cream=0xfff4efdb;
- public void onCreate(Bundle b){super.onCreate(b);started=SystemClock.elapsedRealtime();android.content.SharedPreferences p=getPreferences(0);unlocked=p.getInt("unlocked",0);level=p.getInt("level",0)%tasks.length;xp=p.getInt("xp",0);stage=p.getInt("stage",0);blocks=p.getInt("blocks",0);attempts=p.getInt("attempts",0);totalQuality=p.getInt("quality",0);qualityCount=p.getInt("qualityCount",0);voice=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS){voice.setLanguage(new Locale("pt","BR"));ready=true;}});root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,12,12,12);root.setBackgroundColor(0xff183b27);setContentView(root);title=label(23);score=label(16);feedback=label(15);board=new Board();root.addView(board,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=new LinearLayout(this);root.addView(a);button(a,"🔊 Ouvir",()->say(stage==2?"Escreva "+tasks[level]:"Pratique "+tasks[level]));button(a,"Ver modelo",()->board.demo());button(a,"Limpar",()->board.clear());LinearLayout c=new LinearLayout(this);root.addView(c);button(c,"Concluir missão",()->finishTask());button(c,"Meu mundo",()->world());LinearLayout d=new LinearLayout(this);root.addView(d);button(d,"Progresso",()->stats());button(d,"Escolher missão",()->choose());Button special=new Button(this);special.setText("Desafios especiais");root.addView(special);special.setOnClickListener(v->special());refresh();board.post(()->instructions());}
+ int level,xp,stage,blocks,attempts,totalQuality,qualityCount; int unlocked; String[] specialWords={"diamante","castelo","dragão","floresta","tesouro","aventura"}; long started; TextView title,score,feedback; Board board; TextToSpeech voice; boolean ready; LinearLayout root; Button next;
+ final String[] tasks="a b c d e f g h i j k l m n o p q r s t u v w x y z diamante castelo dragão floresta tesouro aventura eu_construo_meu_mundo.".split(" ");
+ { tasks[32]="eu construo meu mundo."; }
+ String target(){return stage==0?tasks[level].toUpperCase(Locale.ROOT):tasks[level];}
+ int green=0xff376c39, cream=0xfffffefd;
+ public void onCreate(Bundle b){super.onCreate(b);started=SystemClock.elapsedRealtime();android.content.SharedPreferences p=getPreferences(0);unlocked=p.getInt("unlocked",0);int old=p.getInt("level",3);
+ level=p.getInt("roundLetter",old>=3&&old<55?(old-3)%26:0);
+ xp=p.getInt("xp",0);stage=p.getInt("roundStep",0);blocks=p.getInt("blocks",0);attempts=p.getInt("attempts",0);totalQuality=p.getInt("quality",0);qualityCount=p.getInt("qualityCount",0);voice=new TextToSpeech(this,s->{if(s==TextToSpeech.SUCCESS){voice.setLanguage(new Locale("pt","BR"));ready=true;}});root=new LinearLayout(this);root.setOrientation(1);root.setPadding(12,12,12,12);root.setBackgroundColor(0xff183b27);setContentView(root);title=label(23);score=label(16);feedback=label(15);board=new Board();root.addView(board,new LinearLayout.LayoutParams(-1,0,1));LinearLayout a=new LinearLayout(this);root.addView(a);button(a,"Ouvir",()->say("Escreva "+tasks[level]+(stage==0?" em maiúscula":" em minúscula")));button(a,"Ajuda",this::instructions);button(a,"Limpar",()->board.clear());LinearLayout c=new LinearLayout(this);root.addView(c);button(c,"Avançar",this::finishTask);next=(Button)c.getChildAt(0);button(c,"Meu mundo",()->world());LinearLayout d=new LinearLayout(this);root.addView(d);button(d,"Progresso",()->stats());button(d,"Escolher missão",()->choose());Button special=new Button(this);special.setText("Desafios especiais");root.addView(special);special.setOnClickListener(v->special());refresh();if(!p.getBoolean("guideRead",false))instructions();}
  TextView label(int size){TextView t=new TextView(this);t.setTextSize(size);t.setTextColor(-1);root.addView(t);return t;}
  void button(LinearLayout row,String s,Runnable r){Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);b.setTextColor(-1);b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(green));row.addView(b,new LinearLayout.LayoutParams(0,-2,1));b.setOnClickListener(v->r.run());}
- void instructions(){String word=tasks[level];String detail=stage==0?"Passe a S Pen sobre todo o modelo, devagar, sem sair do contorno.":stage==1?"Observe o modelo na parte de cima e escreva na parte de baixo.":"Toque em Ouvir e escreva sem copiar o modelo.";boolean rare=false;for(String s:specialWords)if(s.equals(word))rare=true;String message=detail+"\n\nAo terminar, toque em Concluir missão. Você ganha 10 diamantes."+(rare?"\nPara liberar o item raro, alcance 95% de sobreposição na primeira etapa.":"");AlertDialog d=new AlertDialog.Builder(this).setTitle("⛏ Missão "+(level+1)+" • Etapa "+(stage+1)).setMessage(message).setPositiveButton("Começar aventura",(a,b)->{}).setNeutralButton("Ouvir",(a,b)->{say(detail);board.postDelayed(()->instructions(),2500);}).create();d.show();}
+ void instructions(){
+    String guide="1. Cubra a maiúscula com a S Pen.\n2. Cubra a minúscula.\n3. Escreva a minúscula de memória na pauta.\n\nComplete os três para ganhar 10 diamantes.";
+    AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Como jogar").setMessage(guide)
+      .setPositiveButton("Começar",(d,i)->getPreferences(0).edit().putBoolean("guideRead",true).apply())
+      .setNeutralButton("Ouvir",null).create();
+    dialog.show();
+    dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->say(guide));
+ }
  void say(String s){if(ready)voice.speak(s,TextToSpeech.QUEUE_FLUSH,null,"mission");}
- void save(){getPreferences(0).edit().putInt("level",level).putInt("xp",xp).putInt("stage",stage).putInt("blocks",blocks).putInt("attempts",attempts).putInt("quality",totalQuality).putInt("qualityCount",qualityCount).apply();}
- void refresh(){String area=level<3?"Floresta":level<29?"Oficina":level<55?"Caverna":"Castelo";title.setTypeface(Typeface.MONOSPACE,Typeface.BOLD);title.setText("⛏ "+area+" • Missão "+(level+1));score.setText("💎 "+xp+"   ▪ Blocos "+blocks+"   • Etapa "+(stage+1)+"/3");feedback.setText(stage==0?"Cubra o modelo com a S Pen":stage==1?"Observe e escreva na área inferior":"Ouça e escreva sem modelo");board.invalidate();}
- void special(){String[] labels=new String[specialWords.length];String[] prizes={"Cristal mágico","Coroa","Ovo de dragão","Árvore encantada","Baú de tesouro","Portal"};for(int i=0;i<labels.length;i++)labels[i]=specialWords[i]+" — "+prizes[i]+(((unlocked&(1<<i))!=0)?" ✓":" 🔒 95%");new AlertDialog.Builder(this).setTitle("Desafios especiais").setItems(labels,(d,i)->{for(int j=0;j<tasks.length;j++)if(tasks[j].equals(specialWords[i])){level=j;stage=0;board.clear();save();refresh();instructions();break;}}).show();}
- void finishTask(){if(board.points<8){feedback.setText("Faça mais alguns traços para concluir.");return;}attempts++;int q=stage==0?board.quality():-1;if(q>=0){totalQuality+=q;qualityCount++;}int prize=-1;if(q>=95){for(int i=0;i<specialWords.length;i++)if(tasks[level].equals(specialWords[i])&&(unlocked&(1<<i))==0){unlocked|=1<<i;prize=i;getPreferences(0).edit().putInt("unlocked",unlocked).apply();}}xp+=10;stage++;if(stage==3){stage=0;level=(level+1)%tasks.length;}save();board.clear();refresh();feedback.setText(q<0?"Muito bem! +10 diamantes": "Sobreposição aproximada: "+q+"% • +10 diamantes");if(prize>=0){new AlertDialog.Builder(this).setTitle("Item especial desbloqueado!").setMessage("Você alcançou 95% ou mais de precisão no desafio. Seu novo item está em Meu mundo!").setPositiveButton("Legal!",null).show();say("Parabéns! Você desbloqueou um item especial!");}else say("Muito bem! Você ganhou dez diamantes.");board.postDelayed(()->{if(!isFinishing())instructions();},prize>=0?4500:1500);}
- void choose(){new AlertDialog.Builder(this).setTitle("Escolha uma missão").setItems(tasks,(d,i)->{level=i;stage=0;board.clear();save();refresh();instructions();}).show();}
+ void save(){getPreferences(0).edit().putInt("roundLetter",level).putInt("xp",xp).putInt("roundStep",stage).putInt("blocks",blocks).putInt("attempts",attempts).putInt("quality",totalQuality).putInt("qualityCount",qualityCount).putInt("unlocked",unlocked).apply();}
+ void refresh(){
+   title.setText(new String[]{"1/3  Maiúscula","2/3  Minúscula","3/3  De memória"}[stage]);
+   score.setText("💎 "+xp+"    •    Blocos "+blocks);
+   feedback.setText(stage==2?"Minúscula sem modelo":"Missão "+(level+1));
+   next.setText(stage==2?"Concluir":"Avançar");
+   board.invalidate();
+ }
+ void select(int i){
+   level=i; stage=0; board.clear(); save(); refresh();
+ }
+ void special(){String[] labels=new String[specialWords.length];String[] prizes={"Cristal mágico","Coroa","Ovo de dragão","Árvore encantada","Baú de tesouro","Portal"};for(int i=0;i<labels.length;i++)labels[i]=specialWords[i]+" — "+prizes[i]+(((unlocked&(1<<i))!=0)?" ✓":" 🔒 95%");new AlertDialog.Builder(this).setTitle("95% na minúscula").setItems(labels,(d,i)->{select(26+i);}).show();}
+ void finishTask(){
+   if(!board.complete()){
+     feedback.setText(stage==2?"Escreva na pauta antes de concluir.":"Cubra mais um pouco do modelo.");
+     return;
+   }
+   attempts++;
+   int q=stage==2?-1:board.quality();
+   if(q>=0){totalQuality+=q; qualityCount++;}
+   int previous=stage;
+   boolean prize=false;
+   if(stage==1 && level>=26 && level<32 && q>=95){
+     int mask=1<<(level-26);
+     prize=(unlocked&mask)==0;
+     unlocked|=mask;
+   }
+   if(stage==2){
+     xp+=10;
+     level=level==32?0:level<26?(level+1)%26:26+(level-25)%6;
+     stage=0;
+   }else stage++;
+   save(); board.clear(); refresh();
+   if(previous==2){
+      feedback.setText("Missão completa! +10 💎");
+      say("Muito bem! Você ganhou dez diamantes.");
+   }else{
+      feedback.setText((prize?"Item liberado!  ":"")+"Traçado anterior · "+q+"%");
+      if(stage==2)say("Agora escreva "+tasks[level]+" em minúscula, de memória.");
+   }
+ }
+ void choose(){
+    String[] letters=new String[27];
+    for(int i=0;i<26;i++)letters[i]=tasks[i].toUpperCase(Locale.ROOT);
+    letters[26]="Frase";
+    new AlertDialog.Builder(this).setTitle("Escolha uma letra").setItems(letters,(d,i)->select(i==26?32:i)).show();
+ }
  void stats(){long mins=(SystemClock.elapsedRealtime()-started)/60000;new AlertDialog.Builder(this).setTitle("Painel de progresso").setMessage("Exercícios concluídos: "+attempts+"\nDiamantes disponíveis: "+xp+"\nBlocos construídos: "+blocks+"\nMinutos nesta sessão: "+mins+"\nSobreposição média (modelo): "+(qualityCount==0?"sem dados":(totalQuality/qualityCount)+"%")+"\nA pontuação é aproximada e não mede legibilidade.").setPositiveButton("Voltar",null).show();}
  void world(){
  final int cols=12,rows=18; final int[] cells=new int[cols*rows]; final int[] selected={1}; final String[] names={"Remover","Madeira","Pedra","Tijolo","Vidro","Grama","Água","Ouro","Diamante","Folhas","Porta","Tocha","Cristal mágico","Coroa","Ovo de dragão","Árvore encantada","Baú de tesouro","Portal"};final int[] colors={0,0xff986437,0xff858b90,0xffb65340,0xffb9e9f1,0xff6da944,0xff387bd1,0xffffcb39,0xff36d9db,0xff27743a,0xff75472b,0xffffa321,0xffb67aff,0xffffdf55,0xff39294f,0xff57e5a0,0xffb67b32,0xff7545d4};final int[] prices={0,10,10,10,10,10,10,20,20,10,10,10,0,0,0,0,0,0};
@@ -25,12 +79,90 @@ public class MainActivity extends Activity {
  Button back=new Button(this);back.setText("Voltar às missões");l.addView(back);back.setOnClickListener(w->dialog.dismiss());update.run();dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
  }
  protected void onDestroy(){if(voice!=null)voice.shutdown();super.onDestroy();}
- class Board extends View {Paint p=new Paint(3);Path ink=new Path();int points,pen=-1;boolean showing;Board(){super(MainActivity.this);setBackgroundColor(cream);}void clear(){ink.reset();points=0;showing=false;invalidate();}
- String[] handwritten={"11,-34 13,-28 11,-22 11,-12 9,-6 6,-4 4,-8 4,-19 8,-30;10,-35 5,-32 1,-26 0,-15 1,-6 4,-1 6,-1 9,-2 12,-7 16,0 23,1 24,-2 19,-1 15,-5 15,-28 12,-35","11,-25 15,-22 20,-12 19,-5 17,-1 15,0 10,0 4,-4 5,-16 7,-21;3,-44 2,-9 0,-6 2,-1 4,-1 13,3 18,2 20,0 23,-6 22,-15 18,-22 14,-26 9,-26 5,-21 4,-43","11,-30 5,-28 1,-16 0,-5 2,0 5,1 10,1 23,-4 19,-5 10,-1 6,-1 4,-4 3,-14 7,-27 11,-29 16,-25 17,-25 15,-28","11,-29 12,-28 11,-16 12,0 9,1 4,-3 4,-12 6,-23;14,-47 13,-45 12,-31 7,-31 0,-24 2,-21 0,-12 0,-3 2,0 6,4 12,2 15,10 18,11 20,9 16,0 18,-9 16,-23 16,-46","15,-26 9,-26 4,-20 0,-6 0,-2 2,0 7,1 18,-5 17,-6 8,-2 4,-4 5,-10 10,-11 9,-13 6,-13 8,-21 11,-24 15,-24 16,-21 14,-16 11,-12 13,-13 17,-17 18,-23","12,-4 10,15 5,28 5,15;9,-11 8,-7 5,-6 6,-9;18,-29 16,-29 10,-13 4,-11 2,-7 3,-4 7,-4 0,19 0,28 3,33 7,30 10,21 13,7 14,-8 24,-12 22,-13 13,-10 18,-25","18,8 25,45 24,52 21,55 18,55 11,52 5,45 2,38 2,33 6,25;13,-30 17,-24 19,-17 16,-5 12,-1 8,0 6,-2 4,-8 3,-19 8,-27 11,-30;11,-32 2,-25 2,-7 4,-1 8,2 12,1 17,-4 18,5 4,26 0,33 0,38 3,45 10,53 17,57 22,57 26,53 27,43 20,4 25,-5 24,-5 20,1 19,-10 20,-17 22,-19 20,-20 17,-29 13,-32","6,-45 4,-39 0,0 2,0 6,-20 9,-23 15,-25 17,-22 19,-17 19,4 20,5 22,4 22,-10 20,-23 16,-27 12,-26 5,-23 8,-43","14,-20 5,-1 3,1 2,-3 0,-2 2,2 6,1 11,-9 16,-2 20,0 22,-1 14,-8;12,-31 14,-31 14,-29 12,-29","17,0 20,16 20,28 17,34 12,35 4,29 2,21 3,17;17,-29 14,-27 13,-23 9,-20 13,-21 15,-19 17,-2 1,17 0,21 0,26 3,31 13,37 19,36 22,31 22,15 20,-3 26,-12 25,-14 19,-6","8,-42 6,-41 6,-22 3,-21 0,-21 0,-20 6,-17 6,2 8,7 10,8 12,5 12,-8 15,-3 19,0 22,0 24,-3 24,-4 21,-3 18,-5 11,-23 17,-27 21,-28 22,-25 24,-27 22,-30 20,-30 10,-25 10,-39","6,-34 7,-24 5,-13 5,-28;5,-38 3,-36 1,-26 1,-11 2,-4 0,0 1,2 2,1 3,-2 8,1 12,-1 11,-3 9,-3 7,-4 5,-8 8,-17 9,-30 7,-36","0,-5 1,-4 2,-5 7,-15 10,-18 12,-18 15,-13 14,1 16,2 18,-4 17,-10 20,-16 22,-12 21,-3 23,-2 28,-14 32,-17 36,-17 37,-13 37,0 39,0 39,-14 37,-19 33,-19 25,-12 22,-18 17,-14 13,-20 10,-20 6,-17","21,-23 20,-24 16,-22 11,-15 8,-17 5,-14 0,-4 1,1 2,1 3,-8 8,-15 10,-11 7,0 8,2 11,0 13,-5 12,-13 15,-19 19,-22 20,-22 21,-2 22,0 24,0 24,-16","10,-15 10,-8 8,-2 6,0 4,-2 4,-13;5,-27 9,-25 11,-18 7,-16 5,-16 7,-25;4,-29 1,-26 0,-21 2,-15 1,-3 3,1 7,2 9,0 12,-6 12,-16 21,-23 20,-24 12,-19 10,-27 8,-28","23,-25 28,-19 27,-12 20,-4 14,-2 9,-2 10,-14 12,-19 17,-24;24,-27 18,-27 11,-20 8,-20 5,-3 0,-3 4,0 1,21 2,28 4,27 6,22 9,1 21,-2 31,-12 30,-20","2,11 5,9 13,10 7,12;18,-25 25,-22 19,-4 16,-4 14,-8 14,-15 17,-23 19,-24;20,-27 16,-27 13,-25 9,-16 11,-15 14,-23 11,-7 14,-3 19,-2 17,9 4,7 0,10 3,14 16,12 14,28 15,30 17,29 20,10 29,8 29,7 20,7 23,-4 27,-13 28,-24 26,-24","23,-33 19,-31 10,-32 4,-26 2,-28 0,-27 0,-16 2,0 4,-1 3,-19 4,-24 9,-29 19,-30 23,-32","12,-28 8,-28 5,-25 1,-14 6,-12 10,-15 15,-14 18,-11 19,-6 16,-3 10,-1 5,-1 0,-3 1,-1 5,0 15,0 18,-2 21,-6 20,-13 15,-16 11,-17 4,-15 7,-24 9,-26 14,-26 14,-27","17,-31 17,-27 13,-18 13,-30;20,-48 19,-34 14,-32 16,-43 18,-47;18,-49 13,-44 10,-32 5,-32 2,-35 0,-33 3,-30 10,-29 9,-14 5,-9 5,-4 6,-4 9,-6 14,0 22,2 23,-1 18,-2 13,-7 13,-13 19,-31 30,-31 31,-32 20,-33 22,-48","23,-30 21,-29 21,-18 19,-11 13,-1 7,-3 3,-9 3,-15 4,-21 8,-26 6,-26 2,-23 0,-15 0,-9 2,-5 6,-1 14,0 18,-4 22,-14","0,-24 0,-21 6,-7 11,1 15,1 18,-21 17,-22 16,-19 13,-3 8,-12 3,-24","36,-25 30,-22 19,-7 18,-19 16,-20 4,-2 4,-23 1,-23 0,-16 1,0 4,0 6,-1 15,-16 16,-5 17,-3 20,-4 30,-19","14,-19 13,-19 8,-13 3,-17 0,-17 1,-15 6,-10 3,-2 3,1 5,1 8,-8 18,-2 21,-2 20,-6 10,-12","12,7 14,25 13,39 9,38 5,34 1,26 4,17;17,-19 16,-15;5,-25 3,-21 3,-7 6,-4 12,-5 12,4 2,17 0,22 0,28 3,35 8,40 13,41 16,37 15,3 25,-9 24,-9 15,0 15,-10 18,-15 19,-20 17,-21 15,-19 12,-10 8,-6 6,-8 6,-24","0,-1 2,1 8,1 25,-3 31,-2 32,-4 5,-2 10,-9 21,-15 21,-18 19,-19 11,-21 4,-19 14,-19 18,-16 8,-11"};
- Path model(){float w=getWidth(),h=getHeight();String t=java.text.Normalizer.normalize(tasks[level],java.text.Normalizer.Form.NFD);Path all=new Path();float advance=0;Paint font=new Paint(3);font.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));font.setTextSize(40);for(int i=0;i<t.length();i++){char ch=t.charAt(i);if(Character.getType(ch)==Character.NON_SPACING_MARK){Path mark=new Path();font.getTextPath(String.valueOf(ch),0,1,advance-14,-8,mark);all.addPath(mark);continue;}if(ch==' '){advance+=15;continue;}Path g=new Path();if(ch>='a'&&ch<='z'){g.setFillType(Path.FillType.EVEN_ODD);for(String contour:handwritten[ch-'a'].split(";")){boolean first=true;for(String pair:contour.split(" ")){String[] xy=pair.split(",");float x=Float.parseFloat(xy[0]),y=Float.parseFloat(xy[1]);if(first){g.moveTo(x,y);first=false;}else g.lineTo(x,y);}g.close();}}else{font.getTextPath(String.valueOf(ch),0,1,0,0,g);}RectF b=new RectF();g.computeBounds(b,true);g.offset(advance-b.left,0);all.addPath(g);advance+=b.width()+4;}all.setFillType(Path.FillType.EVEN_ODD);RectF b=new RectF();all.computeBounds(b,true);if(b.width()==0||b.height()==0)return all;float scale=Math.min(w*.88f/b.width(),h*(stage==1?.25f:.48f)/b.height());Matrix m=new Matrix();m.setScale(scale,scale);all.transform(m);all.computeBounds(b,true);all.offset(w/2-b.centerX(),h*(stage==1?.20f:.48f)-b.centerY());return all;}
- void demo(){showing=true;invalidate();postDelayed(()->{showing=false;invalidate();},2500);}
- protected void onDraw(Canvas c){super.onDraw(c);float w=getWidth(),h=getHeight();p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(2);p.setColor(0xffb3b9a4);for(int i=1;i<6;i++)c.drawLine(8,h*i/6,w-8,h*i/6,p);if(stage!=2||showing){Path m=model();p.setColor(showing?0xff377e45:0xffa4b0a0);p.setStyle(Paint.Style.FILL);c.drawPath(m,p);}p.setColor(0xff184c35);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(7);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);c.drawPath(ink,p);}
- int quality(){int w=getWidth(),h=getHeight();if(w<1||h<1)return 0;Bitmap a=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888),b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas ca=new Canvas(a),cb=new Canvas(b);ca.scale(128f/w,128f/h);cb.scale(128f/w,128f/h);Paint q=new Paint(3);q.setColor(-1);q.setStyle(Paint.Style.FILL);Path m=model();ca.drawPath(m,q);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(Math.max(12,w*.025f));q.setStrokeCap(Paint.Cap.ROUND);cb.drawPath(ink,q);int target=0,drawn=0,over=0;for(int y=0;y<128;y++)for(int x=0;x<128;x++){boolean aa=Color.alpha(a.getPixel(x,y))>64,bb=Color.alpha(b.getPixel(x,y))>64;if(aa)target++;if(bb)drawn++;if(aa&&bb)over++;}a.recycle();b.recycle();return target+drawn==0?0:Math.min(100,200*over/(target+drawn));}
+ class Board extends View {Paint p=new Paint(3);Path ink=new Path();int points,pen=-1;Board(){super(MainActivity.this);setBackgroundColor(cream);}void clear(){ink.reset();points=0;pen=-1;invalidate();}
+ // The same baseline and font size apply to every letter in a round.
+ final Paint font=new Paint(Paint.ANTI_ALIAS_FLAG);
+ final Path guide=new Path();
+ float base,top,middle,bottom;
+ void layoutGuide(){
+    float w=getWidth(),h=getHeight();
+    font.setTypeface(Typeface.SANS_SERIF);
+    font.setTextSize(100);
+    float width=Math.max(font.measureText(tasks[level]),font.measureText(tasks[level].toUpperCase(Locale.ROOT)));
+    font.setTextSize(Math.min(h*.79f,Math.min(w*.82f,w*88f/width)));
+    Rect cap=new Rect(),body=new Rect(),tail=new Rect();
+    font.getTextBounds(level<26?"Hbhl":"HÃÁl",0,4,cap);
+    font.getTextBounds("x",0,1,body);
+    font.getTextBounds("gjpqy",0,5,tail);
+    base=(h-cap.top-tail.bottom)*.5f;
+    top=base+cap.top;
+    middle=base+body.top;
+    bottom=base+tail.bottom+font.getTextSize()*.035f;
+    String text=target();
+    guide.reset();
+    font.getTextPath(text,0,text.length(),(w-font.measureText(text))/2,base,guide);
+ }
+ Path model(){layoutGuide();return guide;}
+ boolean complete(){
+    if(points<3 || pen!=-1)return false;
+    layoutGuide();
+    RectF marks=new RectF(),bounds=new RectF();
+    ink.computeBounds(marks,true);
+    guide.computeBounds(bounds,true);
+    if(marks.height()<bounds.height()*.38f || marks.width()<bounds.width()*.32f && bounds.width()>font.getTextSize()*.18f)return false;
+    if(!marks.intersects(0,top,getWidth(),bottom))return false;
+    if(stage==2 && (marks.top>=base || marks.bottom<=middle))return false;
+    // Require ink near a substantial part of the guide, even for thin strokes.
+    int size=256;
+    Bitmap mask=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+    Canvas cv=new Canvas(mask);
+    cv.scale(size/(float)getWidth(),size/(float)getHeight());
+    Paint brush=new Paint();
+    brush.setColor(Color.WHITE);
+    cv.drawPath(guide,brush);
+    int[] pixels=new int[size*size];
+    mask.getPixels(pixels,0,size,0,0,size,size);
+    mask.eraseColor(0);
+    brush.setStyle(Paint.Style.STROKE);
+    brush.setStrokeCap(Paint.Cap.ROUND);
+    brush.setStrokeWidth(Math.max(12,font.getTextSize()*.2f));
+    if(stage==2)cv.translate(bounds.centerX()-marks.centerX(),0);
+    cv.drawPath(ink,brush);
+    int count=0,covered=0;
+    for(int i=0;i<pixels.length;i++)if(Color.alpha(pixels[i])>0){
+      count++;
+      if(Color.alpha(mask.getPixel(i%size,i/size))>0)covered++;
+    }
+    mask.recycle();
+    return count>0 && covered>=count*(stage==2?.32f:.55f);
+ }
+
+ protected void onDraw(Canvas c){
+   super.onDraw(c);
+   layoutGuide();
+   float margin=getWidth()*.035f;
+   float density=getResources().getDisplayMetrics().density;
+   p.setStyle(Paint.Style.STROKE);
+   p.setStrokeWidth(density);
+   p.setColor(0xff9bbfbc);
+   c.drawRect(margin,top,getWidth()-margin,bottom,p);
+   p.setColor(0xffbad1d0);
+   c.drawLine(margin,middle,getWidth()-margin,middle,p);
+   p.setColor(0xff6eaaa6);
+   c.drawLine(margin,base,getWidth()-margin,base,p);
+   if(stage!=2){
+     p.setStyle(Paint.Style.FILL);
+     p.setColor(0xffadbfbe);
+     c.drawPath(guide,p);
+   }
+   p.setStyle(Paint.Style.STROKE);
+   p.setStrokeWidth(2.7f*density);
+   p.setStrokeCap(Paint.Cap.ROUND);
+   p.setStrokeJoin(Paint.Join.ROUND);
+   p.setColor(0xff184c35);
+   c.drawPath(ink,p);
+ }
+ int quality(){int w=getWidth(),h=getHeight();if(w<1||h<1)return 0;Bitmap a=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888),b=Bitmap.createBitmap(128,128,Bitmap.Config.ARGB_8888);Canvas ca=new Canvas(a),cb=new Canvas(b);ca.scale(128f/w,128f/h);cb.scale(128f/w,128f/h);Paint q=new Paint(3);q.setColor(-1);q.setStyle(Paint.Style.FILL);Path m=model();ca.drawPath(m,q);q.setStyle(Paint.Style.STROKE);q.setStrokeWidth(Math.max(5,font.getTextSize()*.095f));q.setStrokeCap(Paint.Cap.ROUND);cb.drawPath(ink,q);int target=0,drawn=0,over=0;for(int y=0;y<128;y++)for(int x=0;x<128;x++){boolean aa=Color.alpha(a.getPixel(x,y))>64,bb=Color.alpha(b.getPixel(x,y))>64;if(aa)target++;if(bb)drawn++;if(aa&&bb)over++;}a.recycle();b.recycle();return target+drawn==0?0:Math.min(100,200*over/(target+drawn));}
  public boolean onTouchEvent(MotionEvent e){int a=e.getActionMasked(),i=e.getActionIndex();if((a==MotionEvent.ACTION_DOWN||a==MotionEvent.ACTION_POINTER_DOWN)&&e.getToolType(i)==MotionEvent.TOOL_TYPE_STYLUS){pen=e.getPointerId(i);ink.moveTo(e.getX(i),e.getY(i));points++;}else if(a==MotionEvent.ACTION_MOVE&&pen!=-1){i=e.findPointerIndex(pen);if(i>=0){for(int j=0;j<e.getHistorySize();j++){ink.lineTo(e.getHistoricalX(i,j),e.getHistoricalY(i,j));points++;}ink.lineTo(e.getX(i),e.getY(i));points++;}}else if(a==MotionEvent.ACTION_CANCEL||((a==MotionEvent.ACTION_UP||a==MotionEvent.ACTION_POINTER_UP)&&e.getPointerId(i)==pen)){pen=-1;}invalidate();return true;}
  }
 }
